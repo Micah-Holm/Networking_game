@@ -1,8 +1,10 @@
+using Microsoft.VisualBasic;
 using System.ComponentModel;
 using System.Net.Sockets;
 using System.Runtime.CompilerServices;
+using System.Xml.Linq;
 
-namespace ChatLibrary;
+namespace GameLibrary;
 
 public class GameNetworkModel: INotifyPropertyChanged
 {
@@ -20,7 +22,7 @@ public class GameNetworkModel: INotifyPropertyChanged
         set => SetField<string>(out _Username, value);
     }
 
-    private string _MessageBoard;
+    private string _MessageBoard = string.Empty;
 
     public string MessageBoard
     {
@@ -28,42 +30,58 @@ public class GameNetworkModel: INotifyPropertyChanged
         set => SetField<string>(out _MessageBoard, value);
     }
 
-    private string _CurrentMessage;
+    private string _CurrentMessage = String.Empty;
 
     public string CurrentMessage
     {
         get => _CurrentMessage;
         set => SetField<string>(out _CurrentMessage, value);
     }
-    
-    private bool _Connected;
 
-    public bool Connected
+    private bool _InGame = false;
+
+    public bool InGame
     {
-        get => _Connected;
-        set => SetField<bool>(out _Connected, value);
+        get => _InGame;
+        set => SetField<bool>(out _InGame, value);
+    }
+
+    private bool _UsersTurn = false;
+
+    public bool UsersTurn
+    {
+        get => _UsersTurn;
+        set => SetField<bool>(out _UsersTurn, value);
+    }
+
+    private string _Move = string.Empty;
+
+    public string Move
+    {
+        get => _Move;
+        set => SetField<string>(out _Move, value);
     }
 
     #endregion
-    
+
     #region Methods
-    
+
     public void Connect()
     {
         _socket = new TcpClient();
         _socket.Connect(IP, PORT);
-        Connected = true;
-        Send();
+    }
+    public void Start()
+    {
         var thread = new Thread(ListenForMessages);
         thread.Start();
     }
-
     public void Send()
     {
         if (_socket != null)
         {
-            GameMessage msg = new GameMessage(Username,  CurrentMessage);
-            _socket.WriteChatMessage(msg);
+            GameMessage msg = new GameMessage(true, InGame, UsersTurn,  CurrentMessage, Username, Move, null);
+            _socket.WriteGameMessage(msg);
         }
     }
 
@@ -71,12 +89,34 @@ public class GameNetworkModel: INotifyPropertyChanged
     {
         while (_socket != null)
         {
-            GameMessage? msg = _socket.ReadChatMessage();
+            GameMessage? msg = _socket.ReadGameMessage();
             if (msg != null)
             {
-                MessageBoard += $"{msg.Sender} said: {msg.Message}{Environment.NewLine}";
+                MessageBoard += $"{msg.Data.Message}";
+                Console.WriteLine($"{msg.Data.Message}: ");
+                if (msg.Data.Board != null)
+                {
+                    msg.Data.Board.printBoard();
+                }
             }
         }
+    }
+
+    public GameMessage? GetMessage() 
+    {
+        if (_socket != null)
+        {
+            GameMessage? msg = _socket.ReadGameMessage();
+            if (msg != null)
+            {
+                return msg;
+            }
+        }
+        else
+        {
+            Console.WriteLine("Json Parsing Error or Connection Error");
+        }
+        return null;
     }
     
     #endregion

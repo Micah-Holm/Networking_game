@@ -1,9 +1,10 @@
+using Newtonsoft.Json;
+using Newtonsoft.Json.Converters;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
-using Newtonsoft.Json;
 
-namespace ChatLibrary;
+namespace GameLibrary;
 
 public static class Extensions
 {
@@ -38,26 +39,38 @@ public static class Extensions
         stream.Flush();
     }
 
-    public static GameMessage? ReadChatMessage(this TcpClient client)
+    public static GameMessage? ReadGameMessage(this TcpClient client)
     {
         string msg = client.ReadString();
         (bool success, string errors) = JsonSchemaValidator.Validate(msg);
         if (success)
         {
-            var chatMessage = JsonConvert.DeserializeObject<GameMessage>(msg);
-            if (chatMessage == null)
+            var settings = new JsonSerializerSettings
+            {
+                Converters = { new StringEnumConverter() }
+            };
+            var gameMessage = JsonConvert.DeserializeObject<GameMessage>(msg, settings);
+            if (gameMessage == null)
             {
                 throw new Exception("Something went wrong and we couldn't deserialize the object from JSON.");
             }
-            return chatMessage;
+            return gameMessage;
+        }
+        else
+        {
+            Console.WriteLine($"The Json Schema Validation did not pass. It had {errors} as errors.");
         }
 
         return null;
     }
 
-    public static void WriteChatMessage(this TcpClient client, GameMessage msg)
+    public static void WriteGameMessage(this TcpClient client, GameMessage msg)
     {
-        string json = JsonConvert.SerializeObject(msg);
+        var settings = new JsonSerializerSettings
+        {
+            Converters = { new StringEnumConverter() }
+        };
+        string json = JsonConvert.SerializeObject(msg, settings);
         client.WriteString(json);
     }
 

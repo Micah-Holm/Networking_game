@@ -1,8 +1,9 @@
 ﻿
 using System.ComponentModel;
-using ChatLibrary;
+using GameLibrary;
+using Microsoft.VisualBasic;
 
-namespace ChatClient;
+namespace GameClient;
 
 class Program
 {
@@ -17,16 +18,23 @@ class Program
 
     public async void MainAsync()
     {
-        Name = GetInput("Enter your name: ");
         Model = new GameNetworkModel();
-
-        Model.PropertyChanged += PropertyChangedListener;
-        Model.Username = Name;
-        Model.CurrentMessage = "";
-        //Model.MessageBoard = "";
         Model.Connect();
         Console.WriteLine($"Connected to {Model.IP}:{Model.PORT}");
-        Console.Write("Enter your message: ");
+
+        GameMessage? msg;
+        do
+        {
+            Name = GetInput("Enter your name: ");
+            Model.Username = Name;
+            Model.Send();
+            msg = Model.GetMessage();
+            Console.WriteLine(msg!.Data.Message);
+        } while (msg == null || !msg.Flags.ValidUsername);
+
+        Model.Start();
+        Model.PropertyChanged += PropertyChangedListener;
+        Console.Write("Choose an opponent: ");
 
         await Task.Run(() => GetInputNonBlocking());
         while (true)
@@ -58,9 +66,10 @@ class Program
                 if (key.Key == ConsoleKey.Enter)
                 {
                     Model!.CurrentMessage = tempMessage;
+                    Model!.Move = tempMessage;
                     Model.Send();
                     tempMessage = string.Empty;
-                    Console.Write($"{Environment.NewLine}Enter your message: ");
+                    Console.Write($"{Environment.NewLine}");
                 }
                 else if (key.Key == ConsoleKey.Backspace)
                 {
