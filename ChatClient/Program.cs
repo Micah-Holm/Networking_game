@@ -29,11 +29,12 @@ class Program
             Model.Username = Name;
             Model.Send();
             msg = Model.GetMessage();
+            Console.WriteLine(msg!.Data.Message);
         } while (msg == null || !msg.Flags.ValidUsername);
 
         Model.Start();
         Model.PropertyChanged += PropertyChangedListener;
-        Console.Write("Enter your message: ");
+        Console.Write("Choose an opponent: ");
 
         await Task.Run(() => GetInputNonBlocking());
         while (true)
@@ -68,7 +69,7 @@ class Program
                     Model!.Move = tempMessage;
                     Model.Send();
                     tempMessage = string.Empty;
-                    Console.Write($"{Environment.NewLine}Enter your message: ");
+                    Console.Write($"{Environment.NewLine}");
                 }
                 else if (key.Key == ConsoleKey.Backspace)
                 {

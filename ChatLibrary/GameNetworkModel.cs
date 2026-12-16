@@ -93,6 +93,7 @@ public class GameNetworkModel: INotifyPropertyChanged
             if (msg != null)
             {
                 MessageBoard += $"{msg.Data.Message}";
+                Console.WriteLine($"{msg.Data.Message}: ");
                 if (msg.Data.Board != null)
                 {
                     msg.Data.Board.printBoard();

@@ -14,6 +14,21 @@ public class Piece
         this.type = type;
         this.color = color;
 	}
+    public override string ToString()
+    {
+		if(type == PieceType.Knight)
+		{
+            return "N" + "_" + this.color.ToString()[0];
+        }
+		else
+		{
+            return this.type.ToString()[0] + "_" + this.color.ToString()[0];
+        }
+    }
+	public static Piece ParseString(string str)
+	{
+		return new Piece(PieceType.Queen, PieceColor.White);
+	}
 };
 public class Board
 {
@@ -61,6 +76,18 @@ public class Board
 			return null;
 		}
 	}
+	public void setPieceAtLoc(string loc, Piece? piece)
+	{
+        try
+        {
+            int row = int.Parse(loc[1].ToString()) - 1;
+            int col = loc[0] - 'a';
+            BoardList[row * 8 + col] = piece;
+        }
+        catch (Exception)
+		{
+        }
+    }
 	public bool gameOver()
 	{
 		return false;
@@ -69,15 +96,29 @@ public class Board
 	{
 		if (BoardList != null)
 		{
-			for (int i = 8; i > 0; i--)
+			for (int i = 7; i >= 0; i--)
 			{
-				string row = "";
+				string row = "|";
 				for (int j = 0; j < 8; j++)
 				{
-					row += BoardList[i * 8 + j];
+					var piece = BoardList[i * 8 + j];
+					if(piece != null)
+					{
+						row += piece.ToString();
+					}
+					else {
+						row += "   ";
+					}
+					row += "|";
 				}
 				Console.WriteLine(row);
+				Console.WriteLine("---------------------------------------");
 			}
 		}
+	}
+	public void Move(string move) {
+		Piece piece = Piece.ParseString(move.Substring(0, 3));
+		setPieceAtLoc(move.Substring(3, 2), null);
+		setPieceAtLoc(move.Substring(5), piece);
 	}
 }

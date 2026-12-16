@@ -1,5 +1,6 @@
 ﻿using System.Net.Sockets;
 using GameLibrary;
+using Microsoft.VisualBasic;
 
 namespace GameServer;
 
@@ -21,11 +22,6 @@ internal class HandleGame
     }
     public void StartGame()
     {
-        var thread = new Thread(DoGame);
-        thread.Start();
-    }
-    private void DoGame()
-    {
         if (InGameClients.IndexOf(client1) == -1 && InGameClients.IndexOf(client2) == -1)
         {
             InGameClients.Add(client1);
@@ -33,32 +29,53 @@ internal class HandleGame
 
             client1.inGame = true;
             client2.inGame = true;
-            try
-            {
-                client1.clientSocket.WriteGameMessage(new GameMessage(true, true, true,
-                    $"You have created a game with {client2Name}.", client2Name, "", board));
-                client2.clientSocket.WriteGameMessage(new GameMessage(true, true, true, 
-                    $"You joined {client1Name}.", client1Name, "", board));
-                while (true)
-                {
-                    var msg = client1.clientSocket.ReadGameMessage();
-                    if (board.gameOver())
-                    {
-                        break;
-                    }
-                    msg = client2.clientSocket.ReadGameMessage();
-                    if (board.gameOver()) {
-                        break;
-                    }
-                }
-            }
-            catch (Exception e) {
-                Console.WriteLine(e);
-            }
-            InGameClients.Remove(client1);
-            InGameClients.Remove(client2);
-            client1.inGame = false;
-            client2.inGame = false;
+            var thread = new Thread(DoGame);
+            thread.Start();
         }
+    }
+    private void DoGame()
+    {
+        try
+        {
+            client1.clientSocket.WriteGameMessage(new GameMessage(true, true, true,
+                $"You have created a game with {client2Name}.", client2Name, "", board));
+            client2.clientSocket.WriteGameMessage(new GameMessage(true, true, true, 
+                $"You joined {client1Name}.", client1Name, "", board));
+            while (true)
+            {
+                GameMessage? msg = null;
+                while (msg == null)
+                {
+                    msg = client1.clientSocket.ReadGameMessage();
+                }
+                board.Move(msg.Data.Move);
+                if (board.gameOver())
+                {
+                    break;
+                }
+                
+                client2.clientSocket.WriteGameMessage(new GameMessage(true, true, true,
+                    $"Your turn {client2Name}.", client2Name, msg.Data.Move, board));
+
+                msg = null;
+                while (msg == null)
+                {
+                    msg = client2.clientSocket.ReadGameMessage();
+                }
+                board.Move(msg.Data.Move);
+                if (board.gameOver()) {
+                    break;
+                }
+                client2.clientSocket.WriteGameMessage(new GameMessage(true, true, true,
+                $"Your turn {client1Name}.", client1Name, msg!.Data.Move, board));
+            }
+        }
+        catch (Exception e) {
+            Console.WriteLine(e);
+        }
+        InGameClients.Remove(client1);
+        InGameClients.Remove(client2);
+        client1.inGame = false;
+        client2.inGame = false;
     }
 }
