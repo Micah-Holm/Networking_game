@@ -1,8 +1,9 @@
 ﻿
 using System.ComponentModel;
-using ChatLibrary;
+using GameLibrary;
+using Microsoft.VisualBasic;
 
-namespace ChatClient;
+namespace GameClient;
 
 class Program
 {
@@ -17,15 +18,21 @@ class Program
 
     public async void MainAsync()
     {
-        Name = GetInput("Enter your name: ");
         Model = new GameNetworkModel();
-
-        Model.PropertyChanged += PropertyChangedListener;
-        Model.Username = Name;
-        Model.CurrentMessage = "";
-        //Model.MessageBoard = "";
         Model.Connect();
         Console.WriteLine($"Connected to {Model.IP}:{Model.PORT}");
+
+        GameMessage? msg;
+        do
+        {
+            Name = GetInput("Enter your name: ");
+            Model.Username = Name;
+            Model.Send();
+            msg = Model.GetMessage();
+        } while (msg == null || !msg.Flags.ValidUsername);
+
+        Model.Start();
+        Model.PropertyChanged += PropertyChangedListener;
         Console.Write("Enter your message: ");
 
         await Task.Run(() => GetInputNonBlocking());
@@ -58,6 +65,7 @@ class Program
                 if (key.Key == ConsoleKey.Enter)
                 {
                     Model!.CurrentMessage = tempMessage;
+                    Model!.Move = tempMessage;
                     Model.Send();
                     tempMessage = string.Empty;
                     Console.Write($"{Environment.NewLine}Enter your message: ");

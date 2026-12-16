@@ -1,13 +1,14 @@
 ﻿using System.Net;
 using System.Net.Sockets;
+using System.Text;
 using System.Threading.Tasks.Dataflow;
-using ChatLibrary;
+using GameLibrary;
 
-namespace ChatServer;
+namespace GameServer;
 
 public static class Program
 {
-    public static Dictionary<string, TcpClient> ClientList = new Dictionary<string, TcpClient>();
+    internal static Dictionary<string, HandleClient> ClientList = new Dictionary<string, HandleClient>();
     
     public static void Main(string[] args)
     {
@@ -19,13 +20,15 @@ public static class Program
             try
             {
                 var ClientSocket = ServerSocket.AcceptTcpClient();
-                ChatMessage? JoinMessage = ClientSocket.ReadChatMessage();
+                GameMessage? JoinMessage = ClientSocket.ReadGameMessage();
                 if (JoinMessage != null)
                 {
-                    ClientList.Add(JoinMessage.Sender, ClientSocket);
-                    Broadcast(new ChatMessage("System", $"{JoinMessage.Sender} has joined the chat"));
-                    var client = new HandleClient(ClientSocket, JoinMessage.Sender);
+                    var client = new HandleClient(ClientSocket, JoinMessage);
                     client.StartClient();
+                }
+                else
+                {
+                    Console.WriteLine("JSon Parsing Error");
                 }
             }
             catch (Exception e)
@@ -33,19 +36,5 @@ public static class Program
                 Console.WriteLine($"Some client aborted connection: {e.Message}");
             }
         }
-    }
-
-    public static void Broadcast(ChatMessage msg)
-    {
-        foreach (var item in ClientList)
-            try
-            {
-                item.Value.WriteChatMessage(msg);
-            }
-            catch
-            {
-                Console.WriteLine($"Unable to write to user {item.Key}, removing user");
-                ClientList.Remove(item.Key);
-            }
     }
 }

@@ -1,52 +1,86 @@
 using System.Net.Sockets;
-using ChatLibrary;
+using GameLibrary;
 
-namespace ChatServer;
+namespace GameServer;
 
 internal class HandleClient
 {
-    private TcpClient clientSocket;
-    private string clientName;
+    public TcpClient clientSocket;
+    private GameMessage joinMessage;
+    private string? clientName;
+    public bool inGame = false;
     
-    public HandleClient(TcpClient clientSocket, string clientName)
+    public HandleClient(TcpClient clientSocket, GameMessage joinMessage)
     {
-        if (clientSocket is null || string.IsNullOrEmpty(clientName))
-        {
-            throw new ArgumentNullException("Socket and name must not be null or empty");
-        }
         this.clientSocket = clientSocket;
-        this.clientName = clientName;
+        this.joinMessage = joinMessage;
     }
 
     public void StartClient()
     {
-        var thread = new Thread(DoChat);
+        var thread = new Thread(DoLobby);
         thread.Start();
     }
 
-    private void DoChat()
+    private void DoLobby()
     {
-        while (true)
-            try
+        var msg = joinMessage;
+        if (!Program.ClientList.ContainsKey(msg.Data.Message))
+        {
+            Program.ClientList.Add(msg.Data.Message, this);
+            clientSocket.WriteGameMessage(new GameMessage(true, false, false, 
+                $"{msg.Data.Message} is valid", "System", "", null));
+            clientName = msg.Data.Message;
+        }
+        else
+        {
+            clientSocket.WriteGameMessage(new GameMessage(false, false, false, "Username Taken", "System", "", null));
+        }
+        while (clientName == null) {
+            msg = clientSocket.ReadGameMessage();
+            if (msg != null)
             {
-                var msg = clientSocket.ReadChatMessage();
-                if (msg != null)
+                if (!Program.ClientList.ContainsKey(msg.Data.Username))
                 {
-                    if (msg.Sender == clientName)
-                    {
-                        Program.Broadcast(msg);
-                        Console.WriteLine($"{clientName} said: {msg}");
-                    }
+                    Program.ClientList.Add(msg.Data.Username, this);
+                    clientSocket.WriteGameMessage(new GameMessage(true, false, false,
+                        $"{msg.Data.Username} is valid", "System", "", null));
+                    clientName = msg.Data.Username;
                 }
                 else
                 {
-                    Console.WriteLine($"{clientName} did nott get a message because it was ill formed.");
+                    clientSocket.WriteGameMessage(new GameMessage(false, false, false, "Invalid Username", "System", "", null));
                 }
             }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Unexpected error: {ex.Message}");
-                break;
-            }
+        }
+        while (true)
+        { 
+            while (!inGame) { }
+                try
+                {
+                    msg = clientSocket.ReadGameMessage();
+                    if (msg != null)
+                    {
+                        if (msg.Data.Username != clientName && Program.ClientList.ContainsKey(msg.Data.Username))
+                        {
+                            var opponent = msg.Data.Username;
+                            if (!Program.ClientList[opponent].inGame)
+                            {
+                                var game = new HandleGame(clientName, opponent);
+                                game.StartGame();
+                            }
+                        }
+                        else
+                        {
+                            Console.WriteLine($"{clientName} did not get a message because it was ill formed.");
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Unexpected error: {ex.Message}");
+                    break;
+                }
+        }
     }
 }
